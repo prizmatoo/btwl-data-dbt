@@ -1,0 +1,167 @@
+version: 2
+
+models:
+  - name: fct_invoices
+    description: >
+      Issued invoices, one row per invoice, in the invoice currency and the reporting currency.
+      Revenue is the amount before tax of invoices that are not void, recognised on the issue day.
+    columns:
+      - name: invoice_id
+        description: Invoice key.
+        data_tests: [unique, not_null]
+      - name: invoice_number
+        description: Invoice number printed on the document.
+      - name: order_id
+        description: The shipped order the invoice is for.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('fct_order_fulfilment')
+                field: order_id
+      - name: customer_id
+        description: Customer account key (a business account).
+      - name: currency
+        description: ISO 4217 currency of the invoice.
+      - name: invoice_status
+        description: Invoice status.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [issued, paid, void]
+      - name: is_void
+        description: True when the invoice was voided.
+      - name: issued_at
+        description: When the invoice was issued (UTC).
+      - name: issued_date
+        description: Day the invoice was issued; the day its revenue counts on.
+        data_tests: [not_null]
+      - name: due_date
+        description: Payment due date.
+      - name: paid_at
+        description: When payment was reconciled (UTC).
+      - name: paid_date
+        description: Day payment was reconciled.
+      - name: net_amount
+        description: Amount before tax, in the invoice currency.
+      - name: tax_amount
+        description: TollGate tax, in the invoice currency.
+      - name: gross_amount
+        description: Amount including tax, in the invoice currency.
+      - name: credit_memo_count
+        description: Approved credit memos against the invoice.
+      - name: credited_net_amount
+        description: Approved credits before tax, in the invoice currency.
+      - name: credited_gross_amount
+        description: Approved credits including tax, in the invoice currency.
+      - name: rate_to_reporting
+        description: Rate to the reporting currency on the issue day.
+      - name: net_amount_reporting
+        description: Amount before tax in the reporting currency.
+      - name: tax_amount_reporting
+        description: Tax in the reporting currency.
+      - name: gross_amount_reporting
+        description: Amount including tax in the reporting currency.
+      - name: revenue_amount_reporting
+        description: Revenue of the invoice in the reporting currency; zero for void invoices.
+        data_tests: [not_negative]
+
+  - name: fct_credit_memos
+    description: Approved credit memos, one row per memo, converted at the approval day's rate.
+    columns:
+      - name: credit_memo_id
+        description: Credit memo key.
+        data_tests: [unique, not_null]
+      - name: invoice_id
+        description: Invoice the memo credits.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('fct_invoices')
+                field: invoice_id
+      - name: currency
+        description: ISO 4217 currency of the memo.
+      - name: reason_code
+        description: Why the credit was given.
+      - name: approval_request_id
+        description: The approval-router request that approved the memo.
+      - name: created_at
+        description: When the memo was raised (UTC).
+      - name: approved_at
+        description: When the memo was approved (UTC).
+      - name: approved_date
+        description: Day the memo was approved; the day it comes off revenue.
+        data_tests: [not_null]
+      - name: credit_net_amount
+        description: Credited amount before tax, in the memo currency.
+      - name: credit_tax_amount
+        description: Tax on the credit, in the memo currency.
+      - name: credit_gross_amount
+        description: Credited amount including tax, in the memo currency.
+      - name: rate_to_reporting
+        description: Rate to the reporting currency on the approval day.
+      - name: credit_net_amount_reporting
+        description: Credited amount before tax in the reporting currency.
+      - name: credit_gross_amount_reporting
+        description: Credited amount including tax in the reporting currency.
+
+  - name: revenue_by_day
+    description: >
+      Revenue per day in the reporting currency: invoiced revenue on the issue day, credits on
+      the approval day, and net revenue. The table Finance's month-end pack reads.
+    columns:
+      - name: revenue_date
+        description: The day.
+        data_tests: [unique, not_null]
+      - name: reporting_currency
+        description: Currency of every amount in the row (var reporting_currency).
+      - name: invoice_count
+        description: Invoices issued that day, void invoices left out.
+      - name: credit_memo_count
+        description: Credit memos approved that day.
+      - name: invoiced_revenue
+        description: Revenue invoiced that day, before tax.
+        data_tests: [not_negative]
+      - name: credited_revenue
+        description: Credits approved that day, before tax.
+        data_tests: [not_negative]
+      - name: net_revenue
+        description: Invoiced minus credited revenue.
+      - name: invoiced_tax
+        description: Tax invoiced that day.
+
+  - name: invoice_ageing
+    description: >
+      Open receivables by age as of the build day: one row per issued, unpaid invoice with an
+      amount still owed after approved credits, and its ageing bucket.
+    columns:
+      - name: invoice_id
+        description: Invoice key.
+        data_tests: [unique, not_null]
+      - name: invoice_number
+        description: Invoice number printed on the document.
+      - name: order_id
+        description: The shipped order the invoice is for.
+      - name: customer_id
+        description: Customer account key (a business account).
+      - name: currency
+        description: ISO 4217 currency of the invoice.
+      - name: issued_date
+        description: Day the invoice was issued.
+      - name: due_date
+        description: Payment due date.
+      - name: as_of_date
+        description: Day the ageing was computed (the build day).
+      - name: days_past_due
+        description: Days since the due date; zero when not yet due.
+        data_tests: [not_negative]
+      - name: outstanding_amount
+        description: Gross amount still owed after approved credits, in the invoice currency.
+      - name: outstanding_amount_reporting
+        description: Amount still owed in the reporting currency at the issue day's rate.
+      - name: ageing_bucket
+        description: not due, 1-30, 31-60, 61-90 or 91+ days past due (var invoice_ageing_buckets).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [not due, 1-30, 31-60, 61-90, 91+]

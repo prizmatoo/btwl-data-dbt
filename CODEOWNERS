@@ -1,0 +1,26 @@
+# CODEOWNERS for btwl-data-dbt, from prizmatoo/.github CODEOWNERS.template.
+#
+# First owner = component lead, second owner = component backup. The last matching pattern wins,
+# so finer rules go below the default.
+
+# --- Default owner: Order-to-Cash ----------------------------------------------------------
+*                                         @venkat-prizmato @krunal-prizmato
+
+# --- Finer rules --------------------------------------------------------------------------
+# Finance models: the btwl-billing-service lead first.
+/models/staging/billing_service/          @krunal-prizmato @venkat-prizmato
+/models/staging/ledgerline/               @krunal-prizmato @venkat-prizmato
+/models/intermediate/finance/             @krunal-prizmato @venkat-prizmato
+/models/marts/finance/                    @krunal-prizmato @venkat-prizmato
+# Inventory models: Warehouse Systems.
+/models/staging/inventory_service/        @sathwik-prizmato @aaquib-prizmato
+/models/intermediate/operations/int_stock_levels__daily.sql  @sathwik-prizmato @aaquib-prizmato
+/models/marts/operations/fct_inventory_stock_health.sql      @sathwik-prizmato @aaquib-prizmato
+/models/marts/operations/dim_skus.sql                        @sathwik-prizmato @aaquib-prizmato
+/models/marts/operations/dim_warehouses.sql                  @sathwik-prizmato @aaquib-prizmato
+# Procurement models: Procurement & Spend.
+/models/staging/procurement_api/          @shubham-prizmato @aaquib-prizmato
+/models/intermediate/procurement/         @shubham-prizmato @aaquib-prizmato
+/models/marts/procurement/                @shubham-prizmato @aaquib-prizmato
+# CI wiring stays with Platform.
+/.github/workflows/                       @cei-prizmato

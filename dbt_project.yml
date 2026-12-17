@@ -1,0 +1,96 @@
+# BTWL analytics on Snowflake: raw tables landed from the BTWL services (RAW database, one schema
+# per service) become staging views, intermediate views and domain marts, with the semantic layer
+# (semantic models and metrics) on top of the marts. Owners per folder come from the service
+# catalog in prizmatoo/.github (service-catalog.yaml).
+name: btwl_data
+version: 0.1.0
+config-version: 2
+require-dbt-version: [">=1.12.0", "<2.0.0"]
+
+profile: btwl
+
+model-paths: [models]
+macro-paths: [macros]
+test-paths: [tests]
+# No seeds on purpose: reference data comes from the services and Ledgerline, and nothing about
+# people or customers is ever committed to this repository.
+
+clean-targets: [target, dbt_packages, logs]
+
+vars:
+  # Every amount in the marts is converted to this currency with Ledgerline's daily FX rates.
+  reporting_currency: EUR
+  # A shipment is on time when it leaves the warehouse on or before the promised ship date.
+  on_time_grace_days: 0
+  # Approval bands for requisitions, by amount in the reporting currency (lower bounds, major
+  # units). The bands follow the approval-router workflows procurement-t1, -t2 and -t3.
+  approval_band_t2_from: 5000
+  approval_band_t3_from: 50000
+  # Invoice ageing buckets: days past due, upper bounds of the first three buckets.
+  invoice_ageing_buckets: [30, 60, 90]
+
+flags:
+  send_anonymous_usage_stats: false
+  require_explicit_package_overrides_for_builtin_materializations: true
+  source_freshness_run_project_hooks: true
+
+models:
+  btwl_data:
+    +copy_grants: true
+    staging:
+      +materialized: view
+      +schema: staging
+      +tags: [staging]
+      order_service:
+        +meta: { owner_team: Order-to-Cash, owner: venkat-prizmato, catalog_repo: btwl-order-service }
+      inventory_service:
+        +meta: { owner_team: Warehouse Systems, owner: sathwik-prizmato, catalog_repo: btwl-inventory-service }
+      billing_service:
+        +meta: { owner_team: Order-to-Cash, owner: krunal-prizmato, catalog_repo: btwl-billing-service }
+      procurement_api:
+        +meta: { owner_team: Procurement & Spend, owner: shubham-prizmato, catalog_repo: btwl-procurement-api }
+      ravenpost:
+        +meta: { owner_team: Order-to-Cash, owner: venkat-prizmato, catalog_repo: btwl-pricing-lib }
+      ledgerline:
+        +meta: { owner_team: Order-to-Cash, owner: krunal-prizmato, catalog_repo: btwl-billing-service }
+    intermediate:
+      +materialized: view
+      +schema: intermediate
+      +tags: [intermediate]
+      finance:
+        +tags: [finance]
+        +meta: { owner_team: Order-to-Cash, owner: krunal-prizmato }
+      operations:
+        +tags: [operations]
+        +meta: { owner_team: Order-to-Cash, owner: venkat-prizmato }
+      procurement:
+        +tags: [procurement]
+        +meta: { owner_team: Procurement & Spend, owner: shubham-prizmato }
+    marts:
+      +materialized: table
+      +tags: [marts]
+      finance:
+        +schema: finance
+        +group: finance
+        +tags: [finance]
+        +meta: { owner_team: Order-to-Cash, owner: krunal-prizmato }
+      operations:
+        +schema: operations
+        +group: operations
+        +tags: [operations]
+        +meta: { owner_team: Order-to-Cash, owner: venkat-prizmato }
+      procurement:
+        +schema: procurement
+        +group: procurement
+        +tags: [procurement]
+        +meta: { owner_team: Procurement & Spend, owner: shubham-prizmato }
+    utilities:
+      +materialized: table
+      +schema: utilities
+      +tags: [utilities]
+      +meta: { owner_team: Order-to-Cash, owner: venkat-prizmato }
+
+data_tests:
+  btwl_data:
+    +severity: error
+    +store_failures: false

@@ -1,0 +1,67 @@
+version: 2
+
+sources:
+  - name: ravenpost
+    description: >
+      Rate cards and pricing zones from Ravenpost's weekly rate-card refresh, the same files
+      @btwl/pricing (btwl-pricing-lib) is built from, landed into RAW.RAVENPOST.
+    database: "{{ var('raw_database', 'RAW') }}"
+    schema: ravenpost
+    loader: btwl-loader
+    config:
+      loaded_at_field: _loaded_at
+      freshness:
+        warn_after: { count: 8, period: day }
+        error_after: { count: 15, period: day }
+      meta:
+        owner_team: Order-to-Cash
+        owner: venkat-prizmato
+        catalog_repo: btwl-pricing-lib
+        external_system: Ravenpost
+      tags: [source, pricing]
+    tables:
+      - name: rate_cards
+        description: One row per rate card version for a zone pair.
+        columns:
+          - name: rate_card_id
+            description: Rate card key.
+            data_tests: [unique, not_null]
+          - name: origin_zone
+            description: Pricing zone of the pickup.
+            data_tests:
+              - relationships:
+                  arguments:
+                    to: source('ravenpost', 'pricing_zones')
+                    field: zone_code
+          - name: destination_zone
+            description: Pricing zone of the delivery.
+            data_tests:
+              - relationships:
+                  arguments:
+                    to: source('ravenpost', 'pricing_zones')
+                    field: zone_code
+          - name: currency
+            description: ISO 4217 currency of the rates.
+          - name: base_rate_minor
+            description: Fixed charge per shipment, in minor units.
+          - name: per_kg_rate_minor
+            description: Charge per chargeable kilogram, in minor units.
+          - name: valid_from
+            description: First day the rate card applies.
+          - name: valid_to
+            description: Last day the rate card applies; null while current.
+          - name: _loaded_at
+            description: When the loader wrote the row (UTC).
+
+      - name: pricing_zones
+        description: One row per pricing zone.
+        columns:
+          - name: zone_code
+            description: Zone key, e.g. Z-NORTH.
+            data_tests: [unique, not_null]
+          - name: zone_name
+            description: Display name of the zone.
+          - name: country_code
+            description: ISO 3166-1 alpha-2 country the zone is in.
+          - name: _loaded_at
+            description: When the loader wrote the row (UTC).

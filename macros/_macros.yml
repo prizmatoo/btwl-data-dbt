@@ -1,0 +1,49 @@
+version: 2
+
+macros:
+  - name: generate_schema_name
+    description: >
+      Uses the custom schema as is in the prod target and as a suffix of the target schema
+      everywhere else, so dev and CI builds stay out of the production schemas.
+    arguments:
+      - name: custom_schema_name
+        type: string
+        description: The schema set with `+schema` in dbt_project.yml or a model's config.
+      - name: node
+        type: dict[str, any]
+        description: The node being built.
+
+  - name: minor_to_major
+    description: Converts an amount in minor units (cents) to major units with two decimals.
+    arguments:
+      - name: column_name
+        type: string
+        description: Column or expression holding the amount in minor units.
+
+  - name: to_reporting_currency
+    description: >
+      Converts an amount to the reporting currency (var reporting_currency) with the day's
+      Ledgerline FX rate from int_fx_rates__daily.
+    arguments:
+      - name: amount
+        type: string
+        description: Column or expression holding the amount in major units.
+      - name: fx_alias
+        type: string
+        description: Alias of the joined int_fx_rates__daily relation; defaults to fx.
+
+  - name: approval_band
+    description: Approval band (T1, T2, T3) of a requisition amount in the reporting currency.
+    arguments:
+      - name: amount
+        type: string
+        description: Column or expression holding the amount in the reporting currency.
+
+  - name: ageing_bucket
+    description: >
+      Ageing bucket of a receivable from its days past due: not due, one bucket per bound in var
+      invoice_ageing_buckets, then the open-ended last bucket.
+    arguments:
+      - name: days_past_due
+        type: string
+        description: Column or expression holding the days past due (zero when not due).

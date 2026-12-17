@@ -1,0 +1,57 @@
+version: 2
+
+semantic_models:
+  - name: requisitions
+    label: Requisitions
+    description: Submitted purchase requisitions and the spend ordered from them.
+    model: ref('fct_requisitions')
+    defaults:
+      agg_time_dimension: submitted_date
+    config:
+      meta: { owner_team: Procurement & Spend, owner: shubham-prizmato }
+    entities:
+      - name: requisition
+        type: primary
+        expr: requisition_id
+    dimensions:
+      - name: submitted_date
+        label: Submission date
+        type: time
+        type_params:
+          time_granularity: day
+      - name: approval_band
+        type: categorical
+      - name: requisition_status
+        type: categorical
+      - name: cost_centre_code
+        type: categorical
+      - name: department
+        type: categorical
+    measures:
+      - name: procurement_spend
+        description: Amount on purchase orders, in the reporting currency.
+        agg: sum
+        expr: ordered_amount_reporting
+      - name: requisitions_submitted
+        description: Requisitions submitted.
+        agg: count
+        expr: requisition_id
+
+metrics:
+  - name: procurement_spend
+    label: Procurement spend
+    description: Amount on purchase orders raised from requisitions, in the reporting currency, on the submission day.
+    type: simple
+    type_params:
+      measure: procurement_spend
+    config:
+      meta: { owner_team: Procurement & Spend, owner: shubham-prizmato }
+
+  - name: requisitions_submitted
+    label: Requisitions submitted
+    description: Requisitions submitted for approval.
+    type: simple
+    type_params:
+      measure: requisitions_submitted
+    config:
+      meta: { owner_team: Procurement & Spend, owner: shubham-prizmato }

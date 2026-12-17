@@ -1,0 +1,136 @@
+version: 2
+
+models:
+  - name: fct_order_fulfilment
+    description: >
+      Order fulfilment, one row per confirmed order: shipment timing against the promised ship
+      date and the on-time flag behind the on-time shipment rate.
+    columns:
+      - name: order_id
+        description: Order key.
+        data_tests: [unique, not_null]
+      - name: customer_id
+        description: Customer account key (a business account).
+      - name: origin_warehouse_id
+        description: Warehouse the order ships from.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_warehouses')
+                field: warehouse_id
+      - name: destination_zone
+        description: Pricing zone of the delivery address.
+      - name: order_status
+        description: Order status.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [confirmed, shipped, delivered, cancelled]
+      - name: order_date
+        description: Day the order was created.
+        data_tests: [not_null]
+      - name: confirmed_at
+        description: When the order was confirmed (UTC).
+      - name: shipped_at
+        description: When the order shipped (UTC).
+      - name: shipped_date
+        description: Day the order shipped.
+      - name: promised_ship_date
+        description: Day the order was promised to ship.
+      - name: cancelled_at
+        description: When the order was cancelled (UTC).
+      - name: line_count
+        description: Number of order lines.
+      - name: units_ordered
+        description: Units across all lines.
+      - name: is_shipped
+        description: True once the order has shipped.
+      - name: is_on_time
+        description: True when shipped by the promised ship date (plus var on_time_grace_days); null until shipped.
+      - name: ship_delay_days
+        description: Days between promised and actual ship date; negative when early.
+      - name: confirm_to_ship_hours
+        description: Hours from confirmation to shipment.
+      - name: is_cancelled
+        description: True for cancelled orders.
+
+  - name: fct_inventory_stock_health
+    description: >
+      Stock health per warehouse, SKU and day: available quantity, reorder point and the
+      stock-out and below-reorder flags behind the stock-out count. Incremental, merged on
+      stock_position_id.
+    columns:
+      - name: stock_position_id
+        description: Hash of warehouse, SKU and day.
+        data_tests: [unique, not_null]
+      - name: warehouse_id
+        description: Warehouse key.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_warehouses')
+                field: warehouse_id
+      - name: sku_id
+        description: SKU key.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_skus')
+                field: sku_id
+      - name: snapshot_date
+        description: Day of the snapshot.
+        data_tests: [not_null]
+      - name: on_hand_qty
+        description: Units physically in the warehouse.
+      - name: reserved_qty
+        description: Units reserved for confirmed orders.
+      - name: available_qty
+        description: On hand minus reserved.
+      - name: reorder_point
+        description: The SKU's reorder point.
+      - name: is_stock_out
+        description: True when nothing is available.
+      - name: is_below_reorder_point
+        description: True when the available quantity is at or under the reorder point.
+
+  - name: dim_warehouses
+    description: BTWL warehouses with their pricing zone, one row per warehouse.
+    config:
+      meta: { owner_team: Warehouse Systems, owner: sathwik-prizmato }
+    columns:
+      - name: warehouse_id
+        description: Warehouse key.
+        data_tests: [unique, not_null]
+      - name: warehouse_code
+        description: Short warehouse code.
+      - name: warehouse_name
+        description: Display name of the warehouse.
+      - name: country_code
+        description: ISO 3166-1 alpha-2 country.
+      - name: pricing_zone
+        description: Pricing zone the warehouse sits in.
+      - name: pricing_zone_name
+        description: Display name of the pricing zone.
+      - name: is_active
+        description: False once the warehouse no longer takes orders.
+
+  - name: dim_skus
+    description: Stock-keeping units, one row per SKU.
+    config:
+      meta: { owner_team: Warehouse Systems, owner: sathwik-prizmato }
+    columns:
+      - name: sku_id
+        description: SKU key.
+        data_tests: [unique, not_null]
+      - name: sku_code
+        description: SKU code as printed on the pick list.
+      - name: sku_description
+        description: Short description of the item.
+      - name: unit_of_measure
+        description: Unit the quantities are counted in.
+      - name: reorder_point
+        description: Available quantity at or below which the SKU should be reordered.
+      - name: is_active
+        description: False once the SKU is discontinued.
+      - name: created_at
+        description: When the SKU was created (UTC).

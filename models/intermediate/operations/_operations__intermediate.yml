@@ -1,0 +1,107 @@
+version: 2
+
+models:
+  - name: int_orders__fulfilment
+    description: Confirmed orders with lines, reservations and shipment timing, including the on-time flag; one row per order.
+    columns:
+      - name: order_id
+        description: Order key.
+        data_tests: [unique, not_null]
+      - name: customer_id
+        description: Customer account key.
+      - name: quote_id
+        description: Accepted quote the order came from.
+      - name: origin_warehouse_id
+        description: Warehouse the order ships from.
+      - name: destination_zone
+        description: Pricing zone of the delivery address.
+      - name: order_status
+        description: Order status (confirmed, shipped, delivered or cancelled).
+      - name: currency
+        description: ISO 4217 currency of the order.
+      - name: order_total
+        description: Order total in `currency`.
+      - name: order_date
+        description: Day the order was created.
+      - name: confirmed_at
+        description: When the order was confirmed (UTC).
+      - name: shipped_at
+        description: When the order shipped (UTC).
+      - name: shipped_date
+        description: Day the order shipped.
+      - name: promised_ship_date
+        description: Day the order was promised to ship.
+      - name: cancelled_at
+        description: When the order was cancelled (UTC).
+      - name: line_count
+        description: Number of order lines.
+      - name: units_ordered
+        description: Units across all lines.
+      - name: committed_reservation_count
+        description: Reservations committed at shipment.
+      - name: released_reservation_count
+        description: Reservations released at cancellation.
+      - name: is_shipped
+        description: True once the order has shipped.
+      - name: is_on_time
+        description: >
+          True when the order shipped on or before the promised ship date plus var
+          on_time_grace_days; null while it has not shipped.
+      - name: ship_delay_days
+        description: Days between the promised ship date and the ship date; negative when early.
+      - name: confirm_to_ship_hours
+        description: Hours from confirmation to shipment.
+
+  - name: int_stock_levels__daily
+    description: Daily stock per warehouse and SKU with the reorder point and the stock-out and below-reorder flags.
+    config:
+      meta: { owner_team: Warehouse Systems, owner: sathwik-prizmato }
+    columns:
+      - name: stock_position_id
+        description: Hash of warehouse, SKU and day; the key of a stock position.
+        data_tests: [unique, not_null]
+      - name: warehouse_id
+        description: Warehouse key.
+      - name: sku_id
+        description: SKU key.
+      - name: snapshot_date
+        description: Day of the snapshot.
+      - name: on_hand_qty
+        description: Units physically in the warehouse.
+      - name: reserved_qty
+        description: Units reserved for confirmed orders.
+      - name: available_qty
+        description: On hand minus reserved.
+      - name: reorder_point
+        description: The SKU's reorder point.
+      - name: is_stock_out
+        description: True when nothing is available (available quantity zero or less).
+      - name: is_below_reorder_point
+        description: True when the available quantity is at or under the reorder point.
+      - name: loaded_at
+        description: When the loader wrote the snapshot row (UTC).
+
+unit_tests:
+  - name: test_int_orders__fulfilment_on_time_flag
+    description: >
+      Shipping on the promised day is on time, a day late is not, and an order that has not
+      shipped has no on-time flag.
+    model: int_orders__fulfilment
+    overrides:
+      vars:
+        on_time_grace_days: 0
+    given:
+      - input: ref('stg_order_service__orders')
+        rows:
+          - { order_id: ORD-1, order_status: shipped, promised_ship_date: "2026-03-02", shipped_at: "2026-03-02 17:30:00" }
+          - { order_id: ORD-2, order_status: shipped, promised_ship_date: "2026-03-02", shipped_at: "2026-03-03 08:00:00" }
+          - { order_id: ORD-3, order_status: confirmed, promised_ship_date: "2026-03-02", shipped_at: null }
+      - input: ref('stg_order_service__order_lines')
+        rows: []
+      - input: ref('stg_inventory_service__reservations')
+        rows: []
+    expect:
+      rows:
+        - { order_id: ORD-1, is_shipped: true, is_on_time: true, ship_delay_days: 0 }
+        - { order_id: ORD-2, is_shipped: true, is_on_time: false, ship_delay_days: 1 }
+        - { order_id: ORD-3, is_shipped: false, is_on_time: null, ship_delay_days: null }

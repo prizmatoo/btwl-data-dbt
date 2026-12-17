@@ -1,0 +1,16 @@
+# Profile for `dbt parse` in CI and `make parse` on a laptop: nothing here connects to Snowflake.
+# dbt parse needs a profile of the right adapter type but never opens a connection; the values
+# below are placeholders, not credentials. Real profiles: profiles.example.yml.
+btwl:
+  target: ci
+  outputs:
+    ci:
+      type: snowflake
+      account: ci-placeholder
+      user: ci-placeholder
+      authenticator: externalbrowser
+      role: ci_placeholder
+      database: analytics_ci
+      warehouse: ci_placeholder
+      schema: dbt_ci
+      threads: 4

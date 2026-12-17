@@ -1,0 +1,71 @@
+version: 2
+
+models:
+  - name: stg_procurement_api__requisitions
+    description: Purchase requisitions from btwl-procurement-api, one row per requisition, without the requester.
+    columns:
+      - name: requisition_id
+        description: Requisition key.
+        data_tests: [unique, not_null]
+      - name: cost_centre_code
+        description: Ledgerline cost centre the spend is booked to.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_ledgerline__cost_centres')
+                field: cost_centre_code
+      - name: supplier_id
+        description: Supplier key (a company).
+      - name: currency
+        description: ISO 4217 currency of the requisition.
+      - name: requested_amount
+        description: Requested amount in `currency`.
+        data_tests: [not_null, not_negative]
+      - name: approval_workflow
+        description: approval-router workflow the requisition was routed to.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [procurement-t1, procurement-t2, procurement-t3]
+      - name: requisition_status
+        description: Requisition status, lower case.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [draft, submitted, approved, rejected, ordered, cancelled]
+      - name: submitted_at
+        description: When the requisition was submitted (UTC).
+      - name: decided_at
+        description: When the approval decision was made (UTC).
+      - name: loaded_at
+        description: When the loader wrote the row (UTC).
+
+  - name: stg_procurement_api__purchase_orders
+    description: Purchase orders from btwl-procurement-api, one row per purchase order.
+    columns:
+      - name: purchase_order_id
+        description: Purchase order key.
+        data_tests: [unique, not_null]
+      - name: requisition_id
+        description: Requisition the purchase order was raised from.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_procurement_api__requisitions')
+                field: requisition_id
+      - name: supplier_id
+        description: Supplier key.
+      - name: currency
+        description: ISO 4217 currency of the purchase order.
+      - name: ordered_amount
+        description: Ordered amount in `currency`.
+        data_tests: [not_null, not_negative]
+      - name: ordered_at
+        description: When the purchase order was raised (UTC).
+      - name: exported_at
+        description: When the purchase order went to Ledgerline in po-export (UTC).
+      - name: loaded_at
+        description: When the loader wrote the row (UTC).

@@ -1,0 +1,53 @@
+version: 2
+
+models:
+  - name: stg_ravenpost__rate_cards
+    description: Rate cards from Ravenpost's weekly refresh, one row per rate card version, rates in major units.
+    columns:
+      - name: rate_card_id
+        description: Rate card key.
+        data_tests: [unique, not_null]
+      - name: origin_zone
+        description: Pricing zone of the pickup.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_ravenpost__pricing_zones')
+                field: zone_code
+      - name: destination_zone
+        description: Pricing zone of the delivery.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_ravenpost__pricing_zones')
+                field: zone_code
+      - name: currency
+        description: ISO 4217 currency of the rates.
+      - name: base_rate
+        description: Fixed charge per shipment.
+        data_tests: [not_negative]
+      - name: per_kg_rate
+        description: Charge per chargeable kilogram.
+        data_tests: [not_negative]
+      - name: valid_from
+        description: First day the rate card applies.
+        data_tests: [not_null]
+      - name: valid_to
+        description: Last day the rate card applies; null while current.
+      - name: is_current
+        description: True for the rate card version in force today.
+      - name: loaded_at
+        description: When the loader wrote the row (UTC).
+
+  - name: stg_ravenpost__pricing_zones
+    description: Pricing zones from Ravenpost, one row per zone.
+    columns:
+      - name: zone_code
+        description: Zone key, e.g. Z-NORTH.
+        data_tests: [unique, not_null]
+      - name: zone_name
+        description: Display name of the zone.
+      - name: country_code
+        description: ISO 3166-1 alpha-2 country, upper case.
+      - name: loaded_at
+        description: When the loader wrote the row (UTC).

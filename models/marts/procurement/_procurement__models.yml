@@ -1,0 +1,88 @@
+version: 2
+
+models:
+  - name: fct_requisitions
+    description: Submitted requisitions, one row per requisition, with spend in the reporting currency, approval band and cost centre.
+    columns:
+      - name: requisition_id
+        description: Requisition key.
+        data_tests: [unique, not_null]
+      - name: cost_centre_code
+        description: Ledgerline cost centre.
+        data_tests: [not_null]
+      - name: cost_centre_name
+        description: Display name of the cost centre.
+      - name: department
+        description: Department the cost centre belongs to.
+      - name: supplier_id
+        description: Supplier key (a company).
+      - name: currency
+        description: ISO 4217 currency of the requisition.
+      - name: approval_workflow
+        description: approval-router workflow the requisition was routed to.
+      - name: approval_band
+        description: T1, T2 or T3 by requested amount in the reporting currency.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [T1, T2, T3]
+      - name: requisition_status
+        description: Requisition status.
+      - name: is_approved
+        description: True for approved requisitions, including those already ordered.
+      - name: submitted_at
+        description: When the requisition was submitted (UTC).
+      - name: submitted_date
+        description: Day the requisition was submitted.
+        data_tests: [not_null]
+      - name: decided_at
+        description: When the approval decision was made (UTC).
+      - name: hours_to_decision
+        description: Hours from submission to decision.
+      - name: requested_amount
+        description: Requested amount in `currency`.
+      - name: requested_amount_reporting
+        description: Requested amount in the reporting currency.
+      - name: purchase_order_count
+        description: Purchase orders raised from the requisition.
+      - name: ordered_amount
+        description: Amount on those purchase orders, in `currency`.
+      - name: ordered_amount_reporting
+        description: Amount on those purchase orders in the reporting currency.
+
+  - name: spend_by_approval_band
+    description: Procurement spend per month, approval band and cost centre, in the reporting currency.
+    data_tests:
+      - unique:
+          name: unique_spend_by_approval_band_month_band_cost_centre
+          column_name: "spend_month || '|' || approval_band || '|' || cost_centre_code"
+    columns:
+      - name: spend_month
+        description: First day of the month the requisitions were submitted in.
+        data_tests: [not_null]
+      - name: approval_band
+        description: T1, T2 or T3.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [T1, T2, T3]
+      - name: cost_centre_code
+        description: Ledgerline cost centre.
+      - name: cost_centre_name
+        description: Display name of the cost centre.
+      - name: department
+        description: Department the cost centre belongs to.
+      - name: reporting_currency
+        description: Currency of every amount in the row.
+      - name: requisition_count
+        description: Requisitions submitted.
+      - name: approved_requisition_count
+        description: Requisitions approved (including ordered).
+      - name: requested_amount
+        description: Amount requested.
+      - name: approved_amount
+        description: Amount approved.
+      - name: ordered_amount
+        description: Amount on purchase orders.
+        data_tests: [not_negative]

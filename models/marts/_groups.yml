@@ -1,0 +1,26 @@
+version: 2
+
+# One group per mart domain. The owner's GitHub login (the catalog's component lead for the
+# domain) is in the group's meta.
+groups:
+  - name: finance
+    description: Revenue, credits and receivables marts; owned by Order-to-Cash (btwl-billing-service lead).
+    owner:
+      name: Order-to-Cash
+      email: order-to-cash@btwl.invalid
+    config:
+      meta: { owner_team: Order-to-Cash, owner: krunal-prizmato }
+  - name: operations
+    description: Order fulfilment and inventory marts; Order-to-Cash, with Warehouse Systems for stock.
+    owner:
+      name: Order-to-Cash
+      email: order-to-cash@btwl.invalid
+    config:
+      meta: { owner_team: Order-to-Cash, owner: venkat-prizmato }
+  - name: procurement
+    description: Requisition and spend marts; owned by Procurement & Spend.
+    owner:
+      name: Procurement & Spend
+      email: procurement-spend@btwl.invalid
+    config:
+      meta: { owner_team: Procurement & Spend, owner: shubham-prizmato }

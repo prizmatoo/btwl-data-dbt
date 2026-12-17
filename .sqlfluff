@@ -1,0 +1,40 @@
+[sqlfluff]
+dialect = snowflake
+# The jinja templater with dbt's builtins, not the dbt templater: the dbt templater opens a
+# Snowflake connection for every model, and lint runs in CI without warehouse credentials.
+templater = jinja
+max_line_length = 100
+# Layout and capitalisation of keywords and functions are checked; naming and style rules that
+# fight dbt idioms (select * from a CTE, implicit aliases in staging) are left out.
+exclude_rules = ambiguous.column_count, structure.column_order, references.qualification
+
+[sqlfluff:templater:jinja]
+apply_dbt_builtins = True
+# The project's macros (minor_to_major, approval_band, ...) and the real project vars.
+load_macros_from_path = macros
+library_path = ci/sqlfluff_library
+
+[sqlfluff:indentation]
+tab_space_size = 4
+indent_unit = space
+
+[sqlfluff:rules:capitalisation.keywords]
+capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.identifiers]
+extended_capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.functions]
+extended_capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.literals]
+capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.types]
+extended_capitalisation_policy = lower
+
+[sqlfluff:rules:aliasing.table]
+aliasing = explicit
+
+[sqlfluff:rules:aliasing.column]
+aliasing = explicit

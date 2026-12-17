@@ -1,0 +1,89 @@
+version: 2
+
+sources:
+  - name: btwl_procurement_api
+    description: >
+      Tables of btwl-procurement-api (purchase requisitions, their approval and the purchase
+      orders sent to Ledgerline in the nightly po-export), landed hourly into
+      RAW.BTWL_PROCUREMENT_API.
+    database: "{{ var('raw_database', 'RAW') }}"
+    schema: btwl_procurement_api
+    loader: btwl-loader
+    config:
+      loaded_at_field: _loaded_at
+      freshness:
+        warn_after: { count: 6, period: hour }
+        error_after: { count: 24, period: hour }
+      meta:
+        owner_team: Procurement & Spend
+        owner: shubham-prizmato
+        catalog_repo: btwl-procurement-api
+        jira_component: btwl-procurement-api
+      tags: [source, procurement_api]
+    tables:
+      - name: requisitions
+        description: One row per purchase requisition.
+        columns:
+          - name: requisition_id
+            description: Requisition key, e.g. REQ-2026-000781.
+            data_tests: [unique, not_null]
+          - name: cost_centre_code
+            description: Ledgerline cost centre the spend is booked to.
+          - name: supplier_id
+            description: Supplier key (a company).
+          - name: requested_by_user_id
+            description: >
+              btwl-auth-gateway user who raised the requisition. Identifies an employee: kept out
+              of the marts.
+            config:
+              meta: { contains_pii: true }
+              tags: [pii]
+          - name: currency
+            description: ISO 4217 currency of the requisition.
+          - name: amount_minor
+            description: Requested amount in minor units.
+          - name: approval_workflow
+            description: approval-router workflow the requisition was routed to.
+            data_tests:
+              - accepted_values:
+                  arguments:
+                    values: [procurement-t1, procurement-t2, procurement-t3]
+          - name: status
+            description: Requisition status.
+            data_tests:
+              - accepted_values:
+                  arguments:
+                    values: [draft, submitted, approved, rejected, ordered, cancelled]
+          - name: submitted_at
+            description: When the requisition was submitted for approval (UTC).
+          - name: decided_at
+            description: When the approval decision was made (UTC).
+          - name: _loaded_at
+            description: When the loader wrote the row (UTC).
+
+      - name: purchase_orders
+        description: One row per purchase order raised from an approved requisition.
+        columns:
+          - name: purchase_order_id
+            description: Purchase order key, e.g. PO-2026-000455.
+            data_tests: [unique, not_null]
+          - name: requisition_id
+            description: Requisition the purchase order was raised from.
+            data_tests:
+              - not_null
+              - relationships:
+                  arguments:
+                    to: source('btwl_procurement_api', 'requisitions')
+                    field: requisition_id
+          - name: supplier_id
+            description: Supplier key.
+          - name: currency
+            description: ISO 4217 currency of the purchase order.
+          - name: amount_minor
+            description: Ordered amount in minor units.
+          - name: ordered_at
+            description: When the purchase order was raised (UTC).
+          - name: exported_at
+            description: When the purchase order went to Ledgerline in the po-export file (UTC).
+          - name: _loaded_at
+            description: When the loader wrote the row (UTC).

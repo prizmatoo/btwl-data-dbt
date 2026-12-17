@@ -1,0 +1,106 @@
+version: 2
+
+sources:
+  - name: btwl_billing_service
+    description: >
+      Tables of btwl-billing-service (invoices from shipped orders with TollGate tax, and credit
+      memos approved through btwl-approval-router), landed hourly into RAW.BTWL_BILLING_SERVICE.
+    database: "{{ var('raw_database', 'RAW') }}"
+    schema: btwl_billing_service
+    loader: btwl-loader
+    config:
+      loaded_at_field: _loaded_at
+      freshness:
+        warn_after: { count: 6, period: hour }
+        error_after: { count: 24, period: hour }
+      meta:
+        owner_team: Order-to-Cash
+        owner: krunal-prizmato
+        catalog_repo: btwl-billing-service
+        jira_component: btwl-billing-service
+      tags: [source, billing_service]
+    tables:
+      - name: invoices
+        description: One row per invoice; an invoice is raised for each shipped order.
+        columns:
+          - name: invoice_id
+            description: Invoice key.
+            data_tests: [unique, not_null]
+          - name: invoice_number
+            description: Invoice number printed on the document, e.g. INV-2026-018345.
+          - name: order_id
+            description: The shipped order the invoice is for (key of the finance-export row).
+          - name: customer_id
+            description: Customer account key.
+          - name: currency
+            description: ISO 4217 currency of the invoice.
+          - name: net_amount_minor
+            description: Amount before tax, in minor units.
+          - name: tax_amount_minor
+            description: Tax computed by TollGate, in minor units.
+          - name: gross_amount_minor
+            description: Amount due including tax, in minor units.
+          - name: status
+            description: Invoice status.
+            data_tests:
+              - accepted_values:
+                  arguments:
+                    values: [draft, issued, paid, void]
+          - name: issued_at
+            description: When the invoice was issued (UTC).
+          - name: due_date
+            description: Payment due date.
+          - name: paid_at
+            description: When payment was reconciled against the invoice (UTC).
+          - name: tollgate_transaction_ref
+            description: TollGate's reference for the tax calculation.
+          - name: billing_contact_email
+            description: >
+              E-mail the invoice is sent to, e.g. accounts-payable@customer.invalid.
+              Contact data: never selected into staging or marts.
+            config:
+              meta: { contains_pii: true }
+              tags: [pii]
+          - name: _loaded_at
+            description: When the loader wrote the row (UTC).
+
+      - name: credit_memos
+        description: One row per credit memo raised against an invoice.
+        columns:
+          - name: credit_memo_id
+            description: Credit memo key.
+            data_tests: [unique, not_null]
+          - name: invoice_id
+            description: Invoice the memo credits.
+            data_tests:
+              - not_null
+              - relationships:
+                  arguments:
+                    to: source('btwl_billing_service', 'invoices')
+                    field: invoice_id
+          - name: currency
+            description: ISO 4217 currency; always the invoice's currency.
+          - name: amount_minor
+            description: Credited amount before tax, in minor units.
+          - name: tax_amount_minor
+            description: Tax on the credited amount, computed by TollGate, in minor units.
+          - name: reason_code
+            description: Why the credit was given.
+            data_tests:
+              - accepted_values:
+                  arguments:
+                    values: [damaged_goods, short_shipment, pricing_error, late_delivery, goodwill]
+          - name: status
+            description: Approval status of the memo (approval-router workflow credit-memo).
+            data_tests:
+              - accepted_values:
+                  arguments:
+                    values: [pending_approval, approved, rejected]
+          - name: approval_request_id
+            description: The approval-router request, e.g. AR-1042.
+          - name: created_at
+            description: When the memo was raised (UTC).
+          - name: approved_at
+            description: When the memo was approved (UTC).
+          - name: _loaded_at
+            description: When the loader wrote the row (UTC).

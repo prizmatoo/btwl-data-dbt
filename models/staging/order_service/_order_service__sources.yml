@@ -1,0 +1,128 @@
+version: 2
+
+sources:
+  - name: btwl_order_service
+    description: >
+      Tables of btwl-order-service (customer orders, order lines and quotes priced with
+      @btwl/pricing), landed hourly by the loader into RAW.BTWL_ORDER_SERVICE. One row per record
+      as it was at the last load; the loader stamps `_loaded_at`.
+    database: "{{ var('raw_database', 'RAW') }}"
+    schema: btwl_order_service
+    loader: btwl-loader
+    config:
+      loaded_at_field: _loaded_at
+      freshness:
+        warn_after: { count: 6, period: hour }
+        error_after: { count: 24, period: hour }
+      meta:
+        owner_team: Order-to-Cash
+        owner: venkat-prizmato
+        catalog_repo: btwl-order-service
+        jira_component: btwl-order-service
+      tags: [source, order_service]
+    tables:
+      - name: orders
+        description: One row per customer order, in every status from draft to cancelled.
+        columns:
+          - name: order_id
+            description: Order key, e.g. ORD-2026-000123.
+            data_tests: [unique, not_null]
+          - name: customer_id
+            description: Customer account key (a business account, not a person).
+          - name: quote_id
+            description: The accepted quote the order was created from; null for orders entered without a quote.
+          - name: status
+            description: Order status.
+            data_tests:
+              - accepted_values:
+                  arguments:
+                    values: [draft, confirmed, shipped, delivered, cancelled]
+          - name: currency
+            description: ISO 4217 currency of the order amounts.
+          - name: order_total_minor
+            description: Order total in minor units of `currency` (cents), as computed by @btwl/pricing.
+          - name: origin_warehouse_id
+            description: Warehouse the order ships from (btwl-inventory-service warehouse key).
+          - name: destination_zone
+            description: Pricing zone of the delivery address.
+          - name: promised_ship_date
+            description: Date the customer was promised the order leaves the warehouse.
+          - name: created_at
+            description: When the order was created (UTC).
+          - name: confirmed_at
+            description: When the order was confirmed and stock was reserved (UTC).
+          - name: shipped_at
+            description: When the order shipped (UTC); the time of the order.shipped.v1 event.
+          - name: cancelled_at
+            description: When the order was cancelled (UTC).
+          - name: ship_to_contact_email
+            description: >
+              E-mail of the delivery contact at the customer, e.g. receiving@customer.invalid.
+              Contact data: never selected into staging or marts.
+            config:
+              meta: { contains_pii: true }
+              tags: [pii]
+          - name: _loaded_at
+            description: When the loader wrote the row (UTC).
+
+      - name: order_lines
+        description: One row per line of an order.
+        columns:
+          - name: order_line_id
+            description: Order line key.
+            data_tests: [unique, not_null]
+          - name: order_id
+            description: Order the line belongs to.
+            data_tests:
+              - not_null
+              - relationships:
+                  arguments:
+                    to: source('btwl_order_service', 'orders')
+                    field: order_id
+          - name: line_number
+            description: Position of the line in the order, from 1.
+          - name: sku_id
+            description: SKU ordered (btwl-inventory-service SKU key).
+          - name: quantity
+            description: Units ordered.
+          - name: unit_price_minor
+            description: Unit price in minor units of `currency`.
+          - name: line_total_minor
+            description: Line total in minor units of `currency` (quantity times unit price, after discounts).
+          - name: currency
+            description: ISO 4217 currency of the line amounts.
+          - name: _loaded_at
+            description: When the loader wrote the row (UTC).
+
+      - name: quotes
+        description: One row per freight quote, priced from a rate card and the chargeable (DIM) weight.
+        columns:
+          - name: quote_id
+            description: Quote key, e.g. QTE-2026-004512.
+            data_tests: [unique, not_null]
+          - name: customer_id
+            description: Customer account key.
+          - name: rate_card_id
+            description: Rate card the quote was priced with.
+          - name: origin_zone
+            description: Pricing zone of the pickup.
+          - name: destination_zone
+            description: Pricing zone of the delivery.
+          - name: chargeable_weight_kg
+            description: The greater of actual and dimensional weight, in kilograms.
+          - name: quoted_amount_minor
+            description: Quoted price in minor units of `currency`.
+          - name: currency
+            description: ISO 4217 currency of the quote.
+          - name: status
+            description: Quote status.
+            data_tests:
+              - accepted_values:
+                  arguments:
+                    values: [open, accepted, expired, rejected]
+          - name: created_at
+            description: When the quote was created (UTC).
+          - name: expires_at
+            description: When the quote stops being valid (UTC, end of the business day).
+          - name: _loaded_at
+            description: When the loader wrote the row (UTC).

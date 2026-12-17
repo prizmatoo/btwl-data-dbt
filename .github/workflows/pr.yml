@@ -1,0 +1,16 @@
+name: pr
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+  issues: read # who applied no-regression-test
+  pull-requests: read
+
+jobs:
+  pr-check:
+    uses: prizmatoo/.github/.github/workflows/pr-check.yml@main
+  gitleaks:
+    uses: prizmatoo/.github/.github/workflows/gitleaks.yml@main

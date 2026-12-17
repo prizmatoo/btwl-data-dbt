@@ -1,0 +1,121 @@
+version: 2
+
+sources:
+  - name: btwl_inventory_service
+    description: >
+      Tables of btwl-inventory-service (IMS: warehouses, SKUs, stock levels and reservations),
+      landed hourly into RAW.BTWL_INVENTORY_SERVICE. Stock levels arrive as a daily snapshot per
+      warehouse and SKU.
+    database: "{{ var('raw_database', 'RAW') }}"
+    schema: btwl_inventory_service
+    loader: btwl-loader
+    config:
+      loaded_at_field: _loaded_at
+      freshness:
+        warn_after: { count: 6, period: hour }
+        error_after: { count: 24, period: hour }
+      meta:
+        owner_team: Warehouse Systems
+        owner: sathwik-prizmato
+        catalog_repo: btwl-inventory-service
+        jira_component: btwl-inventory-service
+      tags: [source, inventory_service]
+    tables:
+      - name: warehouses
+        description: One row per BTWL warehouse.
+        columns:
+          - name: warehouse_id
+            description: Warehouse key.
+            data_tests: [unique, not_null]
+          - name: warehouse_code
+            description: Short code used on labels and in the console, e.g. WH-NTH-01.
+          - name: warehouse_name
+            description: Display name of the warehouse.
+          - name: country_code
+            description: ISO 3166-1 alpha-2 country of the warehouse.
+          - name: pricing_zone
+            description: Pricing zone the warehouse sits in.
+          - name: is_active
+            description: False once the warehouse no longer takes orders.
+          - name: _loaded_at
+            description: When the loader wrote the row (UTC).
+
+      - name: skus
+        description: One row per stock-keeping unit.
+        columns:
+          - name: sku_id
+            description: SKU key.
+            data_tests: [unique, not_null]
+          - name: sku_code
+            description: SKU code as printed on the pick list.
+          - name: sku_description
+            description: Short description of the item.
+          - name: unit_of_measure
+            description: Unit the quantities are counted in.
+            data_tests:
+              - accepted_values:
+                  arguments:
+                    values: [each, case, pallet]
+          - name: reorder_point
+            description: Available quantity at or below which the SKU should be reordered, per warehouse.
+          - name: is_active
+            description: False once the SKU is discontinued.
+          - name: created_at
+            description: When the SKU was created (UTC).
+          - name: _loaded_at
+            description: When the loader wrote the row (UTC).
+
+      - name: stock_levels
+        description: Daily snapshot of stock per warehouse and SKU, taken at 00:00 UTC.
+        config:
+          loaded_at_field: snapshot_at
+          freshness:
+            warn_after: { count: 26, period: hour }
+            error_after: { count: 48, period: hour }
+        columns:
+          - name: stock_level_id
+            description: Snapshot row key.
+            data_tests: [unique, not_null]
+          - name: warehouse_id
+            description: Warehouse key.
+          - name: sku_id
+            description: SKU key.
+          - name: on_hand_qty
+            description: Units physically in the warehouse.
+          - name: reserved_qty
+            description: Units reserved for confirmed orders and not yet committed.
+          - name: snapshot_at
+            description: When the snapshot was taken (UTC).
+          - name: _loaded_at
+            description: When the loader wrote the row (UTC).
+
+      - name: reservations
+        description: One row per stock reservation (reserve on confirm, commit on ship, release on cancel).
+        columns:
+          - name: reservation_id
+            description: Reservation key.
+            data_tests: [unique, not_null]
+          - name: order_id
+            description: Order the reservation is for.
+          - name: order_line_id
+            description: Order line the reservation is for.
+          - name: warehouse_id
+            description: Warehouse the stock is reserved in.
+          - name: sku_id
+            description: SKU reserved.
+          - name: quantity
+            description: Units reserved.
+          - name: status
+            description: Reservation status.
+            data_tests:
+              - accepted_values:
+                  arguments:
+                    values: [reserved, committed, released]
+          - name: reserved_at
+            description: When the stock was reserved (UTC).
+          - name: committed_at
+            description: When the reservation was committed at shipment (UTC).
+          - name: released_at
+            description: When the reservation was released at cancellation (UTC).
+          - name: _loaded_at
+            description: When the loader wrote the row (UTC).

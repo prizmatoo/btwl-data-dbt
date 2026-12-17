@@ -1,0 +1,121 @@
+version: 2
+
+semantic_models:
+  - name: invoices
+    label: Invoices
+    description: Issued invoices; revenue counts on the issue day, in the reporting currency.
+    model: ref('fct_invoices')
+    defaults:
+      agg_time_dimension: issued_date
+    config:
+      meta: { owner_team: Order-to-Cash, owner: krunal-prizmato }
+    entities:
+      - name: invoice
+        type: primary
+        expr: invoice_id
+      - name: order
+        type: foreign
+        expr: order_id
+      - name: customer
+        type: foreign
+        expr: customer_id
+    dimensions:
+      - name: issued_date
+        label: Issue date
+        type: time
+        type_params:
+          time_granularity: day
+      - name: invoice_status
+        type: categorical
+      - name: invoice_currency
+        type: categorical
+        expr: currency
+    measures:
+      - name: invoiced_revenue
+        description: Amount before tax of invoices that are not void, in the reporting currency.
+        agg: sum
+        expr: revenue_amount_reporting
+      - name: invoice_count
+        description: Invoices that are not void.
+        agg: sum
+        expr: case when is_void then 0 else 1 end
+
+  - name: credit_memos
+    label: Credit memos
+    description: Approved credit memos; credits count on the approval day, in the reporting currency.
+    model: ref('fct_credit_memos')
+    defaults:
+      agg_time_dimension: approved_date
+    config:
+      meta: { owner_team: Order-to-Cash, owner: krunal-prizmato }
+    entities:
+      - name: credit_memo
+        type: primary
+        expr: credit_memo_id
+      - name: invoice
+        type: foreign
+        expr: invoice_id
+    dimensions:
+      - name: approved_date
+        label: Approval date
+        type: time
+        type_params:
+          time_granularity: day
+      - name: reason_code
+        type: categorical
+    measures:
+      - name: credited_revenue
+        description: Credited amount before tax, in the reporting currency.
+        agg: sum
+        expr: credit_net_amount_reporting
+
+metrics:
+  - name: revenue
+    label: Revenue
+    description: Invoiced revenue before tax, void invoices left out, in the reporting currency (EUR).
+    type: simple
+    type_params:
+      measure: invoiced_revenue
+    config:
+      meta: { owner_team: Order-to-Cash, owner: krunal-prizmato }
+
+  - name: credited_revenue
+    label: Credited revenue
+    description: Approved credit memos before tax, in the reporting currency, on the approval day.
+    type: simple
+    type_params:
+      measure: credited_revenue
+    config:
+      meta: { owner_team: Order-to-Cash, owner: krunal-prizmato }
+
+  - name: net_revenue
+    label: Net revenue
+    description: Revenue minus credited revenue.
+    type: derived
+    type_params:
+      expr: revenue - credited_revenue
+      metrics:
+        - name: revenue
+        - name: credited_revenue
+    config:
+      meta: { owner_team: Order-to-Cash, owner: krunal-prizmato }
+
+  - name: revenue_mtd
+    label: Revenue month to date
+    description: Revenue from the first of the month up to each day.
+    type: cumulative
+    type_params:
+      measure: invoiced_revenue
+      cumulative_type_params:
+        grain_to_date: month
+    config:
+      meta: { owner_team: Order-to-Cash, owner: krunal-prizmato }
+
+  - name: invoice_count
+    label: Invoices issued
+    description: Invoices issued, void invoices left out.
+    type: simple
+    type_params:
+      measure: invoice_count
+    config:
+      meta: { owner_team: Order-to-Cash, owner: krunal-prizmato }

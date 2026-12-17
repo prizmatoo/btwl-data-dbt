@@ -1,0 +1,14 @@
+version: 2
+
+models:
+  - name: metricflow_time_spine
+    description: >
+      Daily calendar from 2020-01-01 to 2035-12-31. The semantic layer's time spine (day grain)
+      and the calendar used to fill FX rates forward over weekends and holidays.
+    time_spine:
+      standard_granularity_column: date_day
+    columns:
+      - name: date_day
+        description: The day.
+        granularity: day
+        data_tests: [unique, not_null]

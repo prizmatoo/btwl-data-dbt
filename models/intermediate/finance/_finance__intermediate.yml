@@ -1,0 +1,74 @@
+version: 2
+
+models:
+  - name: int_fx_rates__daily
+    description: >
+      One rate to the reporting currency (var reporting_currency) per currency and day, filled
+      forward from Ledgerline's business-day FX file; the reporting currency has rate 1.
+    columns:
+      - name: rate_date
+        description: The day the rate applies to.
+        data_tests: [not_null]
+      - name: currency
+        description: ISO 4217 currency converted from.
+        data_tests: [not_null]
+      - name: rate_to_reporting
+        description: Units of the reporting currency per unit of `currency`.
+        data_tests: [not_null, not_negative]
+    data_tests:
+      - unique:
+          name: unique_int_fx_rates__daily_day_currency
+          column_name: "rate_date || '|' || currency"
+
+  - name: int_invoices__credited
+    description: Issued invoices with their approved credit memos and amounts in the reporting currency; one row per invoice.
+    columns:
+      - name: invoice_id
+        description: Invoice key.
+        data_tests: [unique, not_null]
+      - name: invoice_number
+        description: Invoice number printed on the document.
+      - name: order_id
+        description: The shipped order the invoice is for.
+      - name: customer_id
+        description: Customer account key.
+      - name: currency
+        description: ISO 4217 currency of the invoice.
+      - name: invoice_status
+        description: Invoice status (issued, paid or void).
+      - name: is_void
+        description: True when the invoice was voided; voided invoices carry no revenue.
+      - name: issued_at
+        description: When the invoice was issued (UTC).
+      - name: issued_date
+        description: Day the invoice was issued.
+      - name: due_date
+        description: Payment due date.
+      - name: paid_at
+        description: When payment was reconciled (UTC).
+      - name: net_amount
+        description: Amount before tax, in the invoice currency.
+      - name: tax_amount
+        description: TollGate tax, in the invoice currency.
+      - name: gross_amount
+        description: Amount including tax, in the invoice currency.
+      - name: credit_memo_count
+        description: Number of approved credit memos against the invoice.
+      - name: credited_net_amount
+        description: Approved credits before tax, in the invoice currency.
+      - name: credited_gross_amount
+        description: Approved credits including tax, in the invoice currency.
+      - name: rate_to_reporting
+        description: Rate to the reporting currency on the issue day.
+        data_tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: net_amount_reporting
+        description: Amount before tax in the reporting currency.
+      - name: tax_amount_reporting
+        description: Tax in the reporting currency.
+      - name: gross_amount_reporting
+        description: Amount including tax in the reporting currency.
+      - name: credited_gross_amount_reporting
+        description: Approved credits including tax in the reporting currency, at the issue day's rate.

@@ -1,0 +1,39 @@
+version: 2
+
+models:
+  - name: stg_ledgerline__fx_rates
+    description: Daily FX rates from Ledgerline, one row per day and currency pair.
+    data_tests:
+      - unique:
+          name: unique_stg_ledgerline__fx_rates_day_pair
+          column_name: "rate_date || '|' || from_currency || '|' || to_currency"
+    columns:
+      - name: rate_date
+        description: Day the rate applies to.
+        data_tests: [not_null]
+      - name: from_currency
+        description: ISO 4217 currency converted from.
+        data_tests: [not_null]
+      - name: to_currency
+        description: ISO 4217 currency converted to.
+        data_tests: [not_null]
+      - name: rate
+        description: Units of `to_currency` per unit of `from_currency`.
+        data_tests: [not_null, not_negative]
+      - name: loaded_at
+        description: When the loader wrote the row (UTC).
+
+  - name: stg_ledgerline__cost_centres
+    description: Ledgerline cost centres, one row per cost centre.
+    columns:
+      - name: cost_centre_code
+        description: Cost centre key.
+        data_tests: [unique, not_null]
+      - name: cost_centre_name
+        description: Display name of the cost centre.
+      - name: department
+        description: Department the cost centre belongs to.
+      - name: is_active
+        description: False once the cost centre is closed.
+      - name: loaded_at
+        description: When the loader wrote the row (UTC).

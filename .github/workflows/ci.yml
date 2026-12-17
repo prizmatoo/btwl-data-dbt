@@ -1,0 +1,18 @@
+# CI for this repo: the org's reusable Python CI (make setup, make ci). make ci lints the SQL,
+# parses the project with a placeholder profile (no warehouse) and runs the convention checks.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: prizmatoo/.github/.github/workflows/ci-python.yml@main
+    with:
+      # dbt models have no line coverage: dbt parse and the convention checks are the gate.
+      coverage-floor: 0

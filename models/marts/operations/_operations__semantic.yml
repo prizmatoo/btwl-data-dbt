@@ -1,0 +1,184 @@
+version: 2
+
+semantic_models:
+  - name: order_fulfilment
+    label: Order fulfilment
+    description: Confirmed orders and their shipment against the promised ship date.
+    model: ref('fct_order_fulfilment')
+    defaults:
+      agg_time_dimension: shipped_date
+    config:
+      meta: { owner_team: Order-to-Cash, owner: venkat-prizmato }
+    entities:
+      - name: order
+        type: primary
+        expr: order_id
+      - name: warehouse
+        type: foreign
+        expr: origin_warehouse_id
+      - name: customer
+        type: foreign
+        expr: customer_id
+    dimensions:
+      - name: shipped_date
+        label: Ship date
+        type: time
+        type_params:
+          time_granularity: day
+      - name: order_date
+        label: Order date
+        type: time
+        type_params:
+          time_granularity: day
+      - name: order_status
+        type: categorical
+      - name: destination_zone
+        type: categorical
+    measures:
+      - name: shipped_orders
+        description: Orders that have shipped.
+        agg: sum
+        expr: case when is_shipped then 1 else 0 end
+      - name: on_time_shipments
+        description: Orders that shipped by the promised ship date.
+        agg: sum
+        expr: case when is_on_time then 1 else 0 end
+      - name: orders_placed
+        description: Confirmed orders, counted on the order day.
+        agg: count
+        expr: order_id
+        agg_time_dimension: order_date
+
+  - name: stock_health
+    label: Stock health
+    description: Daily stock positions per warehouse and SKU.
+    model: ref('fct_inventory_stock_health')
+    defaults:
+      agg_time_dimension: snapshot_date
+    config:
+      meta: { owner_team: Warehouse Systems, owner: sathwik-prizmato }
+    entities:
+      - name: stock_position
+        type: primary
+        expr: stock_position_id
+      - name: warehouse
+        type: foreign
+        expr: warehouse_id
+      - name: sku
+        type: foreign
+        expr: sku_id
+    dimensions:
+      - name: snapshot_date
+        label: Snapshot date
+        type: time
+        type_params:
+          time_granularity: day
+    measures:
+      - name: stock_out_positions
+        description: Warehouse and SKU positions with nothing available, on the last day of the period.
+        agg: sum
+        expr: case when is_stock_out then 1 else 0 end
+        non_additive_dimension:
+          name: snapshot_date
+          window_choice: max
+      - name: below_reorder_positions
+        description: Positions at or under the reorder point, on the last day of the period.
+        agg: sum
+        expr: case when is_below_reorder_point then 1 else 0 end
+        non_additive_dimension:
+          name: snapshot_date
+          window_choice: max
+
+  - name: warehouses
+    label: Warehouses
+    description: BTWL warehouses.
+    model: ref('dim_warehouses')
+    config:
+      meta: { owner_team: Warehouse Systems, owner: sathwik-prizmato }
+    entities:
+      - name: warehouse
+        type: primary
+        expr: warehouse_id
+    dimensions:
+      - name: warehouse_code
+        type: categorical
+      - name: country_code
+        type: categorical
+      - name: pricing_zone
+        type: categorical
+      - name: is_active
+        type: categorical
+
+  - name: skus
+    label: SKUs
+    description: Stock-keeping units.
+    model: ref('dim_skus')
+    config:
+      meta: { owner_team: Warehouse Systems, owner: sathwik-prizmato }
+    entities:
+      - name: sku
+        type: primary
+        expr: sku_id
+    dimensions:
+      - name: sku_code
+        type: categorical
+      - name: unit_of_measure
+        type: categorical
+      - name: is_active
+        type: categorical
+
+metrics:
+  - name: shipped_orders
+    label: Shipped orders
+    description: Orders shipped, on the ship day.
+    type: simple
+    type_params:
+      measure: shipped_orders
+    config:
+      meta: { owner_team: Order-to-Cash, owner: venkat-prizmato }
+
+  - name: on_time_shipments
+    label: On-time shipments
+    description: Orders shipped on or before the promised ship date.
+    type: simple
+    type_params:
+      measure: on_time_shipments
+    config:
+      meta: { owner_team: Order-to-Cash, owner: venkat-prizmato }
+
+  - name: on_time_shipment_rate
+    label: On-time shipment rate
+    description: Share of shipped orders that left on or before the promised ship date.
+    type: ratio
+    type_params:
+      numerator: on_time_shipments
+      denominator: shipped_orders
+    config:
+      meta: { owner_team: Order-to-Cash, owner: venkat-prizmato }
+
+  - name: orders_placed
+    label: Orders placed
+    description: Confirmed orders, on the order day.
+    type: simple
+    type_params:
+      measure: orders_placed
+    config:
+      meta: { owner_team: Order-to-Cash, owner: venkat-prizmato }
+
+  - name: stock_out_count
+    label: Stock-out count
+    description: Warehouse and SKU positions with nothing available, on the last day of the period.
+    type: simple
+    type_params:
+      measure: stock_out_positions
+    config:
+      meta: { owner_team: Warehouse Systems, owner: sathwik-prizmato }
+
+  - name: below_reorder_point_count
+    label: Below reorder point
+    description: Positions at or under their reorder point, on the last day of the period.
+    type: simple
+    type_params:
+      measure: below_reorder_positions
+    config:
+      meta: { owner_team: Warehouse Systems, owner: sathwik-prizmato }

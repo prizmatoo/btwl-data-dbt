@@ -1,0 +1,11 @@
+# gitleaks config for prizmatoo/btwl-data-dbt, read by the org's gitleaks.yml.
+# Default rules; add allowlist entries only for documented fixtures, each with a comment saying why.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Lockfile hashes"
+paths = [
+  # uv.lock: package hashes (sha256), not secrets. Anchored to the root lockfile only.
+  '''^uv\.lock$''',
+]

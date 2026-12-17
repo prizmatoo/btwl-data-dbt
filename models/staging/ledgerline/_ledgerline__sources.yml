@@ -1,0 +1,52 @@
+version: 2
+
+sources:
+  - name: ledgerline
+    description: >
+      Reference files from Ledgerline, the finance system: the daily FX rates file and the cost
+      centre list that btwl-procurement-api also reads, landed into RAW.LEDGERLINE.
+    database: "{{ var('raw_database', 'RAW') }}"
+    schema: ledgerline
+    loader: btwl-loader
+    config:
+      loaded_at_field: _loaded_at
+      freshness:
+        warn_after: { count: 30, period: hour }
+        error_after: { count: 72, period: hour }
+      meta:
+        owner_team: Order-to-Cash
+        owner: krunal-prizmato
+        external_system: Ledgerline
+      tags: [source, ledgerline]
+    tables:
+      - name: fx_rates
+        description: One row per day and currency pair from the daily FX rates file.
+        columns:
+          - name: rate_date
+            description: Day the rate applies to.
+            data_tests: [not_null]
+          - name: from_currency
+            description: ISO 4217 currency converted from.
+          - name: to_currency
+            description: ISO 4217 currency converted to.
+          - name: rate
+            description: Units of `to_currency` per unit of `from_currency`.
+          - name: _loaded_at
+            description: When the loader wrote the row (UTC).
+
+      - name: cost_centres
+        description: One row per Ledgerline cost centre. Changes a few times a year, so not checked for freshness.
+        config:
+          freshness: null
+        columns:
+          - name: cost_centre_code
+            description: Cost centre key, e.g. CC-OPS-200.
+            data_tests: [unique, not_null]
+          - name: cost_centre_name
+            description: Display name of the cost centre.
+          - name: department
+            description: Department the cost centre belongs to.
+          - name: is_active
+            description: False once the cost centre is closed.
+          - name: _loaded_at
+            description: When the loader wrote the row (UTC).

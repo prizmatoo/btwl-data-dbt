@@ -1,0 +1,45 @@
+# btwl-data-dbt is a dbt project, not a Python package. This file pins the tools that build and
+# check it (dbt, sqlfluff, pytest), so CI and laptops run the same versions through uv, and
+# ci-python.yml can run it like any other BTWL Python repo (make setup, make ci).
+[project]
+name = "btwl-data-dbt"
+version = "0.1.0"
+description = "BTWL analytics: dbt models, tests, semantic models and metrics on Snowflake"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "dbt-core==1.12.8",
+  "dbt-snowflake==1.12.6",
+]
+
+[dependency-groups]
+dev = [
+  "mypy==1.17.1",
+  "pytest==8.4.1",
+  "ruff==0.12.7",
+  "sqlfluff==3.5.0",
+  "sqlfluff-templater-dbt==3.5.0",
+]
+
+[tool.uv]
+# Nothing to build or install: uv only manages the environment.
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["target", "dbt_packages", "logs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["checks"]
+
+[tool.pytest.ini_options]
+# The convention checks read target/manifest.json, so `make test` runs `dbt parse` first.
+testpaths = ["checks"]
+# reports/junit.xml is what ci-python uploads for the Xray import.
+addopts = "--junitxml=reports/junit.xml"
+junit_family = "xunit2"

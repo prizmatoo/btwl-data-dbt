@@ -1,0 +1,133 @@
+version: 2
+
+models:
+  - name: stg_inventory_service__warehouses
+    description: BTWL warehouses from btwl-inventory-service, one row per warehouse.
+    columns:
+      - name: warehouse_id
+        description: Warehouse key.
+        data_tests: [unique, not_null]
+      - name: warehouse_code
+        description: Short warehouse code, e.g. WH-NTH-01.
+        data_tests: [unique, not_null]
+      - name: warehouse_name
+        description: Display name of the warehouse.
+      - name: country_code
+        description: ISO 3166-1 alpha-2 country, upper case.
+      - name: pricing_zone
+        description: Pricing zone the warehouse sits in.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_ravenpost__pricing_zones')
+                field: zone_code
+      - name: is_active
+        description: False once the warehouse no longer takes orders.
+      - name: loaded_at
+        description: When the loader wrote the row (UTC).
+
+  - name: stg_inventory_service__skus
+    description: Stock-keeping units from btwl-inventory-service, one row per SKU.
+    columns:
+      - name: sku_id
+        description: SKU key.
+        data_tests: [unique, not_null]
+      - name: sku_code
+        description: SKU code as printed on the pick list.
+        data_tests: [not_null]
+      - name: sku_description
+        description: Short description of the item.
+      - name: unit_of_measure
+        description: Unit the quantities are counted in.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [each, case, pallet]
+      - name: reorder_point
+        description: Available quantity at or below which the SKU should be reordered, per warehouse.
+        data_tests: [not_negative]
+      - name: is_active
+        description: False once the SKU is discontinued.
+      - name: created_at
+        description: When the SKU was created (UTC).
+      - name: loaded_at
+        description: When the loader wrote the row (UTC).
+
+  - name: stg_inventory_service__stock_levels
+    description: Daily stock snapshot per warehouse and SKU, with the available quantity.
+    data_tests:
+      - unique:
+          name: unique_stg_inventory_service__stock_levels_position_day
+          column_name: "warehouse_id || '|' || sku_id || '|' || snapshot_date"
+    columns:
+      - name: stock_level_id
+        description: Snapshot row key.
+        data_tests: [unique, not_null]
+      - name: warehouse_id
+        description: Warehouse key.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_inventory_service__warehouses')
+                field: warehouse_id
+      - name: sku_id
+        description: SKU key.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_inventory_service__skus')
+                field: sku_id
+      - name: on_hand_qty
+        description: Units physically in the warehouse.
+        data_tests: [not_null, not_negative]
+      - name: reserved_qty
+        description: Units reserved for confirmed orders.
+        data_tests: [not_null, not_negative]
+      - name: available_qty
+        description: On hand minus reserved; negative when reservations exceed stock (oversold).
+      - name: snapshot_at
+        description: When the snapshot was taken (UTC).
+      - name: snapshot_date
+        description: Day of the snapshot.
+        data_tests: [not_null]
+      - name: loaded_at
+        description: When the loader wrote the row (UTC).
+
+  - name: stg_inventory_service__reservations
+    description: Stock reservations from btwl-inventory-service, one row per reservation.
+    columns:
+      - name: reservation_id
+        description: Reservation key.
+        data_tests: [unique, not_null]
+      - name: order_id
+        description: Order the reservation is for.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_order_service__orders')
+                field: order_id
+      - name: order_line_id
+        description: Order line the reservation is for.
+      - name: warehouse_id
+        description: Warehouse the stock is reserved in.
+      - name: sku_id
+        description: SKU reserved.
+      - name: quantity
+        description: Units reserved.
+        data_tests: [not_negative]
+      - name: reservation_status
+        description: Reservation status, lower case.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [reserved, committed, released]
+      - name: reserved_at
+        description: When the stock was reserved (UTC).
+      - name: committed_at
+        description: When the reservation was committed at shipment (UTC).
+      - name: released_at
+        description: When the reservation was released at cancellation (UTC).
+      - name: loaded_at
+        description: When the loader wrote the row (UTC).

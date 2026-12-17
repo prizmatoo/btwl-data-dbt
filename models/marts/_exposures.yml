@@ -1,0 +1,40 @@
+version: 2
+
+exposures:
+  - name: btwl_console_order_dashboard
+    label: btwl-console order dashboard
+    type: dashboard
+    maturity: medium
+    url: https://console.btwl.invalid/orders/dashboard
+    description: >
+      The order dashboard in btwl-console (Order-to-Cash module): on-time shipment rate by
+      warehouse and destination zone, late orders and orders waiting to ship.
+    depends_on:
+      - ref('fct_order_fulfilment')
+      - ref('dim_warehouses')
+      - metric('on_time_shipment_rate')
+    owner:
+      name: Order-to-Cash
+      email: order-to-cash@btwl.invalid
+    config:
+      meta: { catalog_repo: btwl-console, owner: venkat-prizmato }
+      tags: [operations]
+
+  - name: finance_month_end_pack
+    label: Finance month-end revenue pack
+    type: analysis
+    maturity: high
+    url: https://reports.btwl.invalid/finance/month-end
+    description: >
+      Revenue, credits and receivables ageing Finance reviews at month end before reconciling
+      with Ledgerline.
+    depends_on:
+      - ref('revenue_by_day')
+      - ref('invoice_ageing')
+      - metric('net_revenue')
+    owner:
+      name: Order-to-Cash
+      email: order-to-cash@btwl.invalid
+    config:
+      meta: { owner: krunal-prizmato, external_system: Ledgerline }
+      tags: [finance]

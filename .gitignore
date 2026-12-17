@@ -1,0 +1,29 @@
+# dbt
+target/
+dbt_packages/
+logs/
+# Real profiles hold connection details: only profiles.example.yml and the CI placeholder profile
+# are committed.
+profiles.yml
+!/ci/profiles.yml
+.user.yml
+
+# Environment and keys
+.env
+.env.*
+!.env.example
+*.p8
+*.pem
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+reports/
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store

@@ -1,0 +1,42 @@
+# Example dbt profile for btwl-data-dbt on Snowflake. Copy it to ~/.dbt/profiles.yml (or to
+# profiles.yml here, which git ignores) and set the variables below; nothing secret is in this
+# file. Key-pair authentication only: no passwords. dbt Cloud does not read this file: its
+# environments hold the connection.
+#
+#   SNOWFLAKE_ACCOUNT                               account identifier, e.g. btwl-analytics
+#   SNOWFLAKE_USER                                  your Snowflake user
+#   SNOWFLAKE_PRIVATE_KEY_PATH                      path to your PKCS#8 private key (.p8)
+#   DBT_ENV_SECRET_SNOWFLAKE_PRIVATE_KEY_PASSPHRASE passphrase of the key; the DBT_ENV_SECRET_
+#                                                   prefix keeps it out of dbt's logs
+#   SNOWFLAKE_ROLE, SNOWFLAKE_WAREHOUSE             optional, defaults below
+#   DBT_SCHEMA                                      your dev schema, e.g. dbt_<you>
+btwl:
+  target: "{{ env_var('DBT_TARGET', 'dev') }}"
+  outputs:
+    dev:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: "{{ env_var('SNOWFLAKE_USER') }}"
+      private_key_path: "{{ env_var('SNOWFLAKE_PRIVATE_KEY_PATH') }}"
+      private_key_passphrase: "{{ env_var('DBT_ENV_SECRET_SNOWFLAKE_PRIVATE_KEY_PASSPHRASE', '') }}"
+      role: "{{ env_var('SNOWFLAKE_ROLE', 'TRANSFORMER_DEV') }}"
+      warehouse: "{{ env_var('SNOWFLAKE_WAREHOUSE', 'TRANSFORMING_XS') }}"
+      database: "{{ env_var('SNOWFLAKE_DATABASE', 'ANALYTICS_DEV') }}"
+      schema: "{{ env_var('DBT_SCHEMA') }}"
+      threads: 8
+      client_session_keep_alive: false
+      query_tag: btwl-data-dbt-dev
+
+    prod:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: "{{ env_var('SNOWFLAKE_USER') }}"
+      private_key_path: "{{ env_var('SNOWFLAKE_PRIVATE_KEY_PATH') }}"
+      private_key_passphrase: "{{ env_var('DBT_ENV_SECRET_SNOWFLAKE_PRIVATE_KEY_PASSPHRASE', '') }}"
+      role: "{{ env_var('SNOWFLAKE_ROLE', 'TRANSFORMER') }}"
+      warehouse: "{{ env_var('SNOWFLAKE_WAREHOUSE', 'TRANSFORMING_M') }}"
+      database: "{{ env_var('SNOWFLAKE_DATABASE', 'ANALYTICS') }}"
+      schema: analytics
+      threads: 16
+      client_session_keep_alive: false
+      query_tag: btwl-data-dbt

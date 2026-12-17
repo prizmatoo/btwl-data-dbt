@@ -1,0 +1,8 @@
+version: 2
+
+# Arguments are not annotated: dbt reads none from a generic test's jinja definition, so an
+# annotation here would not match it (InvalidMacroAnnotation). The test takes the standard
+# model and column_name.
+macros:
+  - name: test_not_negative
+    description: Generic data test that fails for every row where the column is below zero; nulls pass.

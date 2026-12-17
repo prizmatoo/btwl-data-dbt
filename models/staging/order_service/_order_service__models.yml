@@ -1,0 +1,128 @@
+version: 2
+
+models:
+  - name: stg_order_service__orders
+    description: Customer orders from btwl-order-service, one row per order, amounts in major units, without contact data.
+    columns:
+      - name: order_id
+        description: Order key.
+        data_tests: [unique, not_null]
+      - name: customer_id
+        description: Customer account key (a business account, not a person).
+        data_tests: [not_null]
+      - name: quote_id
+        description: Accepted quote the order came from; null for orders without a quote.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_order_service__quotes')
+                field: quote_id
+      - name: order_status
+        description: Order status, lower case.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [draft, confirmed, shipped, delivered, cancelled]
+      - name: currency
+        description: ISO 4217 currency of the order.
+      - name: order_total
+        description: Order total in `currency`.
+        data_tests: [not_negative]
+      - name: origin_warehouse_id
+        description: Warehouse the order ships from.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_inventory_service__warehouses')
+                field: warehouse_id
+      - name: destination_zone
+        description: Pricing zone of the delivery address.
+      - name: promised_ship_date
+        description: Date the order was promised to leave the warehouse.
+      - name: created_at
+        description: When the order was created (UTC).
+      - name: confirmed_at
+        description: When the order was confirmed (UTC).
+      - name: shipped_at
+        description: When the order shipped (UTC).
+      - name: cancelled_at
+        description: When the order was cancelled (UTC).
+      - name: loaded_at
+        description: When the loader wrote the row (UTC).
+
+  - name: stg_order_service__order_lines
+    description: Order lines from btwl-order-service, one row per line, amounts in major units.
+    columns:
+      - name: order_line_id
+        description: Order line key.
+        data_tests: [unique, not_null]
+      - name: order_id
+        description: Order the line belongs to.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_order_service__orders')
+                field: order_id
+      - name: line_number
+        description: Position of the line in the order, from 1.
+      - name: sku_id
+        description: SKU ordered.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_inventory_service__skus')
+                field: sku_id
+      - name: quantity
+        description: Units ordered.
+        data_tests: [not_null, not_negative]
+      - name: currency
+        description: ISO 4217 currency of the line.
+      - name: unit_price
+        description: Unit price in `currency`.
+      - name: line_total
+        description: Line total in `currency`.
+        data_tests: [not_negative]
+      - name: loaded_at
+        description: When the loader wrote the row (UTC).
+
+  - name: stg_order_service__quotes
+    description: Freight quotes from btwl-order-service, one row per quote, amounts in major units.
+    columns:
+      - name: quote_id
+        description: Quote key.
+        data_tests: [unique, not_null]
+      - name: customer_id
+        description: Customer account key.
+      - name: rate_card_id
+        description: Rate card the quote was priced with.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_ravenpost__rate_cards')
+                field: rate_card_id
+      - name: origin_zone
+        description: Pricing zone of the pickup.
+      - name: destination_zone
+        description: Pricing zone of the delivery.
+      - name: chargeable_weight_kg
+        description: The greater of actual and dimensional weight, in kilograms.
+        data_tests: [not_negative]
+      - name: currency
+        description: ISO 4217 currency of the quote.
+      - name: quoted_amount
+        description: Quoted price in `currency`.
+      - name: quote_status
+        description: Quote status, lower case.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [open, accepted, expired, rejected]
+      - name: created_at
+        description: When the quote was created (UTC).
+      - name: expires_at
+        description: When the quote expires (UTC).
+      - name: loaded_at
+        description: When the loader wrote the row (UTC).

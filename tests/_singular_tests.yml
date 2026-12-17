@@ -1,0 +1,15 @@
+version: 2
+
+data_tests:
+  - name: assert_invoice_gross_equals_net_plus_tax
+    description: Every invoice's gross amount is its net amount plus TollGate tax, to the cent.
+    config:
+      meta: { owner_team: Order-to-Cash, owner: krunal-prizmato }
+  - name: assert_credits_do_not_exceed_invoice
+    description: Approved credit memos never credit more than the invoice's amount before tax.
+    config:
+      meta: { owner_team: Order-to-Cash, owner: krunal-prizmato }
+  - name: assert_revenue_by_day_reconciles_with_fct_invoices
+    description: revenue_by_day's invoiced revenue adds up to the revenue in fct_invoices.
+    config:
+      meta: { owner_team: Order-to-Cash, owner: krunal-prizmato }
